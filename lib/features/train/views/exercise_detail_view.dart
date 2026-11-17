@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../learn/widgets/learn_move_entry.dart';
 import '../data/exercise_images.dart';
 import '../data/exercise_tutorials.dart';
 import '../models/exercise.dart';
@@ -253,6 +254,11 @@ class _InfoPanel extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              child: LearnMoveEntry(exercise: exercise),
+            ),
+            const SizedBox(height: 12),
             ElevatedButton(
               onPressed: () => context.push('/train/camera', extra: exercise),
               child: const Text("LET'S WORKOUT"),
