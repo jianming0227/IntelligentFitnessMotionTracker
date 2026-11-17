@@ -1,3 +1,4 @@
+import 'package:alarm/alarm.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
@@ -5,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app.dart';
 import 'core/utils/app_log.dart';
+import 'features/alarm/data/wake_alarm_store.dart';
 import 'features/train/data/exercise_catalog.dart';
 
 Future<void> main() async {
@@ -32,6 +34,11 @@ Future<void> main() async {
   // Exercise catalog from the `exercises` table (cache / bundled copy when
   // offline), loaded while the splash screen is still up.
   await ExerciseCatalog.init();
+
+  // Wake-up alarms: the plugin restores its own schedule; then make sure
+  // every enabled alarm has its next daily ring queued.
+  await Alarm.init();
+  await WakeAlarmStore.resyncAll();
 
   final user = Supabase.instance.client.auth.currentUser;
   AppLog.ok('App', 'Started (${user != null ? 'signed in' : 'signed out'})');

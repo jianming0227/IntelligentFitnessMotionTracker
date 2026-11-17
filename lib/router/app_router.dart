@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:alarm/alarm.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,6 +8,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/providers/demo_mode_provider.dart';
 import '../core/utils/app_log.dart';
+import '../features/alarm/data/wake_alarm_store.dart';
+import '../features/alarm/models/wake_alarm.dart';
+import '../features/alarm/views/alarm_ring_view.dart';
+import '../features/alarm/views/alarms_view.dart';
 import '../features/auth/views/login_view.dart';
 import '../features/auth/views/register_view.dart';
 import '../features/community/views/community_view.dart';
@@ -51,6 +56,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       final isDemo = ref.read(demoModeProvider);
       if (isDemo) return null;
 
+      // A ringing alarm must be stoppable even when signed out.
+      if (state.matchedLocation.startsWith('/alarm')) return null;
+
       final isLoggedIn = Supabase.instance.client.auth.currentSession != null;
       final loc = state.matchedLocation;
       final onAuthScreen = loc == '/login' || loc == '/register';
@@ -75,6 +83,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       // Full-screen routes — no bottom nav
       GoRoute(path: '/survey', builder: (_, _) => const BiometricSurveyView()),
       GoRoute(path: '/community', builder: (_, _) => const CommunityView()),
+      GoRoute(path: '/alarms', builder: (_, _) => const AlarmsView()),
+      GoRoute(
+        path: '/alarm/ring',
+        builder: (context, state) =>
+            AlarmRingView(request: state.extra as RingRequest),
+      ),
       GoRoute(
         path: '/train/detail',
         builder: (context, state) =>
@@ -117,5 +131,24 @@ final routerProvider = Provider<GoRouter>((ref) {
 
   router.routerDelegate.addListener(logNav);
   ref.onDispose(() => router.routerDelegate.removeListener(logNav));
+
+  // Wake-up alarm: open the jumping-jack screen whenever an alarm starts
+  // ringing, including when the alarm itself launched the app. The stream
+  // replays the current set, so a cold start still gets it.
+  final shownRings = <int>{};
+  final ringSub = Alarm.ringing.listen((ringing) {
+    shownRings.retainWhere(ringing.containsId); // stopped ones may ring again
+    for (final settings in ringing.alarms) {
+      if (!shownRings.add(settings.id)) continue;
+      final request = WakeAlarmStore.requestFor(settings);
+      AppLog.info('Alarm', '#${settings.id} ringing, opening ring screen');
+      WidgetsBinding.instance
+        ..addPostFrameCallback(
+          (_) => router.push('/alarm/ring', extra: request),
+        )
+        ..scheduleFrame();
+    }
+  });
+  ref.onDispose(ringSub.cancel);
   return router;
 });

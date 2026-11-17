@@ -7,6 +7,8 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_text_styles.dart';
 import '../../../core/providers/theme_mode_provider.dart';
 import '../../../core/utils/display_name.dart';
+import '../../alarm/models/wake_alarm.dart';
+import '../../alarm/providers/wake_alarm_providers.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../../community/providers/community_providers.dart';
 import '../../community/widgets/community_summary_card.dart';
@@ -737,11 +739,14 @@ class _RingPainter extends CustomPainter {
 
 // ── Quick Actions ────────────────────────────────────────────────────────────
 
-class _QuickActions extends StatelessWidget {
+class _QuickActions extends ConsumerWidget {
   const _QuickActions();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Wake-up alarm tile shows the next ring time, or "Set" when none.
+    final alarms = ref.watch(wakeAlarmsProvider).value ?? const [];
+    final next = nextAlarm(alarms, DateTime.now());
     return Row(
       children: [
         _ActionTile(
@@ -763,6 +768,13 @@ class _QuickActions extends StatelessWidget {
           title: 'Progress',
           subtitle: 'Track',
           onTap: () => context.go('/progress'),
+        ),
+        const SizedBox(width: 10),
+        _ActionTile(
+          icon: Icons.alarm_rounded,
+          title: 'Alarm',
+          subtitle: next?.alarm.timeLabel ?? 'Set',
+          onTap: () => context.push('/alarms'),
         ),
       ],
     );

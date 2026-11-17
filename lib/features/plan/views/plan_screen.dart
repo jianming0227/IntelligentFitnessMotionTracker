@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/utils/friendly_error.dart';
 import '../../profile/models/user_profile_biometrics.dart';
@@ -34,7 +35,18 @@ class PlanScreen extends ConsumerWidget {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-              child: Row(children: [Text('Schedule', style: tt.titleLarge)]),
+              child: Row(
+                children: [
+                  Expanded(child: Text('Schedule', style: tt.titleLarge)),
+                  // Wake-up alarms live beside the schedule but are
+                  // independent of the plan.
+                  IconButton(
+                    tooltip: 'Wake-up alarms',
+                    onPressed: () => context.push('/alarms'),
+                    icon: const Icon(Icons.alarm_rounded),
+                  ),
+                ],
+              ),
             ),
             Expanded(
               //1. User clicked on the Generate Plan Button
