@@ -12,8 +12,12 @@ class WakeAlarm {
     this.label = 'Wake up',
   });
 
-  static const defaultReps = 20;
-  static const repChoices = [10, 20, 30, 50];
+  static const defaultReps = 10;
+  static const minReps = 5;
+  static const maxReps = 50;
+
+  /// Keeps a chosen jack count inside [minReps]..[maxReps].
+  static int clampReps(int n) => n.clamp(minReps, maxReps);
 
   /// Id handed to the alarm plugin. Must not be 0 or -1.
   final int id;

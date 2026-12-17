@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -37,27 +40,6 @@ class AlarmsView extends ConsumerWidget {
         data: (alarms) => ListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
           children: [
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: cs.primary.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.directions_run_rounded, color: cs.primary),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'No snooze. The alarm only stops after your jumping '
-                      'jacks, counted by the camera.',
-                      style: tt.bodyMedium,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
             if (alarms.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 40),
@@ -233,7 +215,7 @@ class _AlarmEditorSheet extends StatefulWidget {
 
 class _AlarmEditorSheetState extends State<_AlarmEditorSheet> {
   late TimeOfDay _time = widget.initialTime;
-  late int _reps = widget.initialReps;
+  late int _reps = WakeAlarm.clampReps(widget.initialReps);
 
   @override
   Widget build(BuildContext context) {
@@ -260,24 +242,21 @@ class _AlarmEditorSheetState extends State<_AlarmEditorSheet> {
               ),
               child: Text(
                 WakeAlarm.formatTime(_time.hour, _time.minute),
-                style: tt.headlineMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
+                style: tt.headlineMedium?.copyWith(fontWeight: FontWeight.w800),
               ),
             ),
             const SizedBox(height: 20),
             Text('Jumping jacks to switch it off', style: tt.titleMedium),
             const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final n in WakeAlarm.repChoices)
-                  ChoiceChip(
-                    label: Text('$n'),
-                    selected: _reps == n,
-                    onSelected: (_) => setState(() => _reps = n),
-                  ),
-              ],
+            _RepCounter(
+              value: _reps,
+              onChanged: (n) => setState(() => _reps = n),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${WakeAlarm.minReps} to ${WakeAlarm.maxReps}',
+              textAlign: TextAlign.center,
+              style: tt.bodySmall,
             ),
             const SizedBox(height: 24),
             ElevatedButton(
@@ -294,6 +273,158 @@ class _AlarmEditorSheetState extends State<_AlarmEditorSheet> {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// `[ - ]  10  [ + ]` stepper for the jack count. Hold a button to step
+/// quickly; tap the number to type one. Always stays inside
+/// [WakeAlarm.minReps]..[WakeAlarm.maxReps].
+class _RepCounter extends StatelessWidget {
+  const _RepCounter({required this.value, required this.onChanged});
+
+  final int value;
+  final ValueChanged<int> onChanged;
+
+  void _set(int n) {
+    final clamped = WakeAlarm.clampReps(n);
+    if (clamped != value) onChanged(clamped);
+  }
+
+  Future<void> _typeNumber(BuildContext context) async {
+    final controller = TextEditingController(text: '$value');
+    final typed = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) {
+        void submit() =>
+            dialogContext.pop(int.tryParse(controller.text.trim()));
+        return AlertDialog(
+          title: const Text('Jumping jacks'),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(2),
+            ],
+            decoration: InputDecoration(
+              helperText: '${WakeAlarm.minReps} to ${WakeAlarm.maxReps}',
+            ),
+            onSubmitted: (_) => submit(),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => dialogContext.pop(),
+              child: const Text('Cancel'),
+            ),
+            TextButton(onPressed: submit, child: const Text('OK')),
+          ],
+        );
+      },
+    );
+    controller.dispose();
+    if (typed != null) _set(typed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tt = Theme.of(context).textTheme;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        _HoldRepeatButton(
+          icon: Icons.remove_rounded,
+          enabled: value > WakeAlarm.minReps,
+          onStep: () => _set(value - 1),
+        ),
+        InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => _typeNumber(context),
+          child: SizedBox(
+            width: 96,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                '$value',
+                textAlign: TextAlign.center,
+                style: tt.displaySmall?.copyWith(fontWeight: FontWeight.w800),
+              ),
+            ),
+          ),
+        ),
+        _HoldRepeatButton(
+          icon: Icons.add_rounded,
+          enabled: value < WakeAlarm.maxReps,
+          onStep: () => _set(value + 1),
+        ),
+      ],
+    );
+  }
+}
+
+/// Round icon button that fires [onStep] once on tap and keeps firing
+/// while held down.
+class _HoldRepeatButton extends StatefulWidget {
+  const _HoldRepeatButton({
+    required this.icon,
+    required this.enabled,
+    required this.onStep,
+  });
+
+  final IconData icon;
+  final bool enabled;
+  final VoidCallback onStep;
+
+  @override
+  State<_HoldRepeatButton> createState() => _HoldRepeatButtonState();
+}
+
+class _HoldRepeatButtonState extends State<_HoldRepeatButton> {
+  Timer? _repeat;
+
+  void _start() {
+    if (!widget.enabled) return;
+    widget.onStep();
+    _repeat?.cancel();
+    _repeat = Timer(const Duration(milliseconds: 400), () {
+      _repeat = Timer.periodic(
+        const Duration(milliseconds: 80),
+        (_) => widget.onStep(),
+      );
+    });
+  }
+
+  void _stop() {
+    _repeat?.cancel();
+    _repeat = null;
+  }
+
+  @override
+  void didUpdateWidget(_HoldRepeatButton old) {
+    super.didUpdateWidget(old);
+    if (!widget.enabled) _stop();
+  }
+
+  @override
+  void dispose() {
+    _stop();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Raw pointer events, not GestureDetector: the IconButton would win the
+    // tap arena and swallow a quick tap.
+    return Listener(
+      onPointerDown: (_) => _start(),
+      onPointerUp: (_) => _stop(),
+      onPointerCancel: (_) => _stop(),
+      child: IconButton.filledTonal(
+        iconSize: 28,
+        onPressed: widget.enabled ? () {} : null,
+        icon: Icon(widget.icon),
       ),
     );
   }
