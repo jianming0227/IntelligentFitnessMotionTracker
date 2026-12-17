@@ -2,6 +2,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/utils/app_log.dart';
+import '../features/alarm/data/wake_alarm_store.dart';
 import '../features/plan/logic/plan_edits.dart';
 import '../features/plan/logic/plan_sync.dart';
 
@@ -31,7 +32,17 @@ class SupabaseService {
   // fresh — prevents data leaking between accounts on the same device.
   Future<void> signOut() async {
     final prefs = await SharedPreferences.getInstance();
+    // Wake-up alarms belong to the phone, not the account: keep our list
+    // and the alarm plugin's own entries across the wipe.
+    final keep = {
+      for (final k in prefs.getKeys())
+        if (k == WakeAlarmStore.prefsKey || k.startsWith('__alarm_id__'))
+          k: prefs.getString(k),
+    };
     await prefs.clear();
+    for (final e in keep.entries) {
+      if (e.value != null) await prefs.setString(e.key, e.value!);
+    }
     await _client.auth.signOut();
   }
 
