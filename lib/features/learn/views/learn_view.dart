@@ -70,11 +70,16 @@ class _LearnViewState extends ConsumerState<LearnView> {
   void _onPose(Pose? pose) {
     if (_leaving) return;
     final ex = widget.exercise;
-    final visible = pose != null && fullBodyVisible(pose, ex.minLandmarkConfidence);
+    final visible =
+        pose != null && fullBodyVisible(pose, ex.minLandmarkConfidence);
 
     double? angle;
     if (pose != null) {
-      final (left, right) = sideAngles(pose, ex.joints, ex.minLandmarkConfidence);
+      final (left, right) = sideAngles(
+        pose,
+        ex.joints,
+        ex.minLandmarkConfidence,
+      );
       final side = _side.feed(left, right);
       final picked = side == BodySide.left ? left : right;
       // Same rule as the workout camera: once locked, stay on that side;
@@ -177,10 +182,7 @@ class _LearnViewState extends ConsumerState<LearnView> {
                   ),
                 ),
               ),
-              _StepDots(
-                count: _engine.steps.length,
-                index: _engine.stepIndex,
-              ),
+              _StepDots(count: _engine.steps.length, index: _engine.stepIndex),
             ],
           ),
         ),
@@ -189,7 +191,11 @@ class _LearnViewState extends ConsumerState<LearnView> {
             alignment: Alignment.topRight,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(0, 8, 16, 0),
-              child: _TargetThumb(poster: poster),
+              child: _TargetThumb(
+                poster: poster,
+                onTap: () =>
+                    context.push('/train/tutorial', extra: widget.exercise),
+              ),
             ),
           ),
         Expanded(
@@ -347,10 +353,14 @@ class _StepDots extends StatelessWidget {
 }
 
 /// Small still of the target posture from the exercise's 3D tutorial.
+/// Stays a picture so the camera + ML Kit keep the phone to themselves;
+/// tapping opens the fullscreen 3D tutorial, and back returns here with the
+/// lesson where it was.
 class _TargetThumb extends StatelessWidget {
-  const _TargetThumb({required this.poster});
+  const _TargetThumb({required this.poster, required this.onTap});
 
   final String poster;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -358,13 +368,58 @@ class _TargetThumb extends StatelessWidget {
     final image = poster.startsWith('http')
         ? Image.network(poster, fit: BoxFit.cover, errorBuilder: fallback)
         : Image.asset(poster, fit: BoxFit.cover, errorBuilder: fallback);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        width: 84,
-        height: 112,
-        color: Colors.black.withValues(alpha: 0.4),
-        child: image,
+    return Semantics(
+      button: true,
+      label: 'Watch the 3D demo',
+      child: GestureDetector(
+        onTap: onTap,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            width: 84,
+            height: 112,
+            color: Colors.black.withValues(alpha: 0.4),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                image,
+                Center(
+                  child: Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.55),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.play_arrow_rounded,
+                      color: Colors.white,
+                      size: 24,
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 3),
+                    color: Colors.black.withValues(alpha: 0.55),
+                    child: const Text(
+                      '3D',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
