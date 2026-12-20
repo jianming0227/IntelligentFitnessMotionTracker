@@ -16,6 +16,7 @@ class ExerciseTutorial {
     required this.fullTarget,
     this.heroFieldOfView = '28deg',
     this.cues = const [],
+    this.segments = const [],
   });
 
   /// `.glb` file: asset path or public URL.
@@ -43,6 +44,10 @@ class ExerciseTutorial {
   /// Timed captions shown over the fullscreen demo, sorted by time.
   final List<TutorialCue> cues;
 
+  /// The clip cut into its phases (rest, down, hold, up, ...), in order.
+  /// Drives the step-by-step player; empty when the data has none.
+  final List<TutorialSegment> segments;
+
   /// Null when [raw] is missing or lacks the model, poster or animation.
   static ExerciseTutorial? fromJson(Object? raw) {
     if (raw is! Map) return null;
@@ -63,6 +68,7 @@ class ExerciseTutorial {
       fullOrbit: s('fullOrbit', '0deg 80deg auto'),
       fullTarget: s('fullTarget', 'auto auto auto'),
       cues: parseCues(raw['cues']),
+      segments: parseSegments(raw['segments']),
     );
   }
 }
@@ -70,6 +76,38 @@ class ExerciseTutorial {
 /// The 3D demo of an exercise, null when it has none.
 ExerciseTutorial? tutorialFor(String exerciseId) =>
     Exercise.byId(exerciseId)?.tutorial;
+
+/// One phase of the clip, from [start] to [end] seconds, named for the
+/// step list ("Step forward", "Lower", ...).
+class TutorialSegment {
+  const TutorialSegment({
+    required this.name,
+    required this.start,
+    required this.end,
+  });
+
+  final String name;
+  final double start;
+  final double end;
+}
+
+/// Parses `[{"name": "...", "start": 0, "end": 1.4}]`, sorted by start;
+/// malformed or empty (end <= start) entries are skipped.
+List<TutorialSegment> parseSegments(Object? raw) {
+  if (raw is! List) return const [];
+  return [
+    for (final s in raw.whereType<Map>())
+      if (s['name'] is String &&
+          s['start'] is num &&
+          s['end'] is num &&
+          (s['end'] as num) > (s['start'] as num))
+        TutorialSegment(
+          name: s['name'] as String,
+          start: (s['start'] as num).toDouble(),
+          end: (s['end'] as num).toDouble(),
+        ),
+  ]..sort((a, b) => a.start.compareTo(b.start));
+}
 
 /// One form cue shown from [at] seconds into each loop.
 class TutorialCue {

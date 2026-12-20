@@ -18,6 +18,7 @@ import '../features/community/views/community_view.dart';
 import '../features/home/views/home_view.dart';
 import '../features/learn/models/learn_result.dart';
 import '../features/learn/views/learn_done_view.dart';
+import '../features/learn/views/learn_intro_view.dart';
 import '../features/learn/views/learn_view.dart';
 import '../features/plan/views/plan_screen.dart';
 import '../features/profile/views/biometric_survey_view.dart';
@@ -107,6 +108,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/train/learn',
         builder: (context, state) =>
             LearnView(exercise: state.extra as Exercise),
+      ),
+      // Watch the move step by step before the camera lesson.
+      GoRoute(
+        path: '/train/learn/intro',
+        builder: (context, state) =>
+            LearnIntroView(exercise: state.extra as Exercise),
       ),
       GoRoute(
         path: '/train/learn/done',

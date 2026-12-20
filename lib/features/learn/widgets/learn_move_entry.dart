@@ -22,7 +22,14 @@ class LearnMoveEntry extends ConsumerWidget {
         false;
 
     return OutlinedButton.icon(
-      onPressed: () => context.push('/train/learn', extra: exercise),
+      // With phase data, watch the move step by step first; otherwise
+      // straight to the camera lesson.
+      onPressed: () => context.push(
+        (exercise.tutorial?.segments.isNotEmpty ?? false)
+            ? '/train/learn/intro'
+            : '/train/learn',
+        extra: exercise,
+      ),
       icon: Icon(
         learned ? Icons.check_circle_rounded : Icons.school_rounded,
         color: learned ? AppColors.success : cs.primary,

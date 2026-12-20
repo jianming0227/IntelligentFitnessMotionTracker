@@ -28,9 +28,7 @@ double angleAt(PoseLandmark a, PoseLandmark b, PoseLandmark c) {
   double minConfidence,
 ) {
   double? angleOf(BodySide side) {
-    final lms = [
-      for (final t in landmarksFor(joints, side)) pose.landmarks[t],
-    ];
+    final lms = [for (final t in landmarksFor(joints, side)) pose.landmarks[t]];
     for (final l in lms) {
       if (l == null || l.likelihood < minConfidence) return null;
     }
@@ -60,4 +58,59 @@ bool fullBodyVisible(Pose pose, double minConfidence) {
     if (l == null || l.likelihood < minConfidence) return false;
   }
   return true;
+}
+
+/// Shoulder-line to hip-line distance in pixels, or null when those four
+/// landmarks aren't confident. The unit for [wristLift] and [ankleSpread],
+/// so they read the same near or far from the camera.
+double? torsoLength(Pose pose, double minConfidence) {
+  PoseLandmark? get(PoseLandmarkType t) {
+    final l = pose.landmarks[t];
+    return (l == null || l.likelihood < minConfidence) ? null : l;
+  }
+
+  final ls = get(PoseLandmarkType.leftShoulder);
+  final rs = get(PoseLandmarkType.rightShoulder);
+  final lh = get(PoseLandmarkType.leftHip);
+  final rh = get(PoseLandmarkType.rightHip);
+  if (ls == null || rs == null || lh == null || rh == null) return null;
+  final sx = (ls.x + rs.x) / 2, sy = (ls.y + rs.y) / 2;
+  final hx = (lh.x + rh.x) / 2, hy = (lh.y + rh.y) / 2;
+  final d = sqrt((sx - hx) * (sx - hx) + (sy - hy) * (sy - hy));
+  return d < 10 ? null : d;
+}
+
+/// How far the wrists sit above their shoulders, in torso lengths, averaged
+/// over the confident sides: about -1 arms hanging, 0 at shoulder height,
+/// +1 straight overhead. Null when no side is confident.
+double? wristLift(Pose pose, double minConfidence) {
+  final torso = torsoLength(pose, minConfidence);
+  if (torso == null) return null;
+  final lifts = <double>[];
+  for (final (s, w) in const [
+    (PoseLandmarkType.leftShoulder, PoseLandmarkType.leftWrist),
+    (PoseLandmarkType.rightShoulder, PoseLandmarkType.rightWrist),
+  ]) {
+    final sl = pose.landmarks[s], wl = pose.landmarks[w];
+    if (sl == null || wl == null) continue;
+    if (sl.likelihood < minConfidence || wl.likelihood < minConfidence) {
+      continue;
+    }
+    lifts.add((sl.y - wl.y) / torso); // image y grows downwards
+  }
+  if (lifts.isEmpty) return null;
+  return lifts.reduce((a, b) => a + b) / lifts.length;
+}
+
+/// Horizontal gap between the ankles in torso lengths: small with the feet
+/// together, large in a lunge stride seen side-on.
+double? ankleSpread(Pose pose, double minConfidence) {
+  final torso = torsoLength(pose, minConfidence);
+  final la = pose.landmarks[PoseLandmarkType.leftAnkle];
+  final ra = pose.landmarks[PoseLandmarkType.rightAnkle];
+  if (torso == null || la == null || ra == null) return null;
+  if (la.likelihood < minConfidence || ra.likelihood < minConfidence) {
+    return null;
+  }
+  return (la.x - ra.x).abs() / torso;
 }

@@ -76,8 +76,8 @@ class _LearnDoneViewState extends State<LearnDoneView>
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'You learned the ${ex.name}. The tracker counted your '
-                    "practice reps, so you're ready for a real set.",
+                    'You did every step of the ${ex.name}. '
+                    "You're ready for a real set.",
                     textAlign: TextAlign.center,
                     style: tt.bodyLarge?.copyWith(
                       color: cs.onSurface.withValues(alpha: 0.7),

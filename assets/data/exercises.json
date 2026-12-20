@@ -36,6 +36,12 @@
         {"at": 0.2, "text": "Target muscles: quads and glutes"},
         {"at": 1.4, "text": "Hips back, knees track over toes"},
         {"at": 3.9, "text": "Chest up, drive up through your heels"}
+      ],
+      "segments": [
+        {"name": "Stand tall", "start": 0.0, "end": 1.367},
+        {"name": "Sit down", "start": 1.367, "end": 3.167},
+        {"name": "Hold low", "start": 3.167, "end": 3.967},
+        {"name": "Stand up", "start": 3.967, "end": 5.767}
       ]
     }
   },
@@ -77,6 +83,12 @@
         {"at": 1.4, "text": "Elbows pinned to your sides"},
         {"at": 3.0, "text": "Squeeze at the top"},
         {"at": 3.7, "text": "Lower slowly to full extension"}
+      ],
+      "segments": [
+        {"name": "Arms straight", "start": 0.0, "end": 1.367},
+        {"name": "Curl up", "start": 1.367, "end": 2.967},
+        {"name": "Squeeze", "start": 2.967, "end": 3.567},
+        {"name": "Lower slowly", "start": 3.567, "end": 5.567}
       ]
     }
   },
@@ -118,6 +130,14 @@
         {"at": 1.4, "text": "Step forward, then lower straight down"},
         {"at": 3.4, "text": "Front knee stays over the ankle"},
         {"at": 4.8, "text": "Push up, then step back to stand"}
+      ],
+      "segments": [
+        {"name": "Feet together", "start": 0.0, "end": 1.367},
+        {"name": "Step forward", "start": 1.367, "end": 2.367},
+        {"name": "Lower knee", "start": 2.367, "end": 4.167},
+        {"name": "Hold low", "start": 4.167, "end": 4.767},
+        {"name": "Push up", "start": 4.767, "end": 6.567},
+        {"name": "Step back", "start": 6.567, "end": 7.567}
       ]
     }
   },
@@ -159,6 +179,14 @@
         {"at": 1.4, "text": "Lift the dumbbells to your shoulders"},
         {"at": 2.4, "text": "Press straight up, core tight"},
         {"at": 4.2, "text": "Lower to shoulders, then arms down"}
+      ],
+      "segments": [
+        {"name": "Dumbbells down", "start": 0.0, "end": 1.367},
+        {"name": "Lift to shoulders", "start": 1.367, "end": 2.367},
+        {"name": "Press up", "start": 2.367, "end": 3.767},
+        {"name": "Hold top", "start": 3.767, "end": 4.167},
+        {"name": "Lower to shoulders", "start": 4.167, "end": 6.167},
+        {"name": "Arms down", "start": 6.167, "end": 7.167}
       ]
     }
   },
@@ -200,6 +228,12 @@
         {"at": 1.4, "text": "Lead with elbows, soft bend"},
         {"at": 2.8, "text": "Stop at shoulder height"},
         {"at": 3.3, "text": "Lower slowly, don't swing"}
+      ],
+      "segments": [
+        {"name": "Arms down", "start": 0.0, "end": 1.367},
+        {"name": "Raise sideways", "start": 1.367, "end": 2.767},
+        {"name": "Hold high", "start": 2.767, "end": 3.167},
+        {"name": "Lower slowly", "start": 3.167, "end": 5.167}
       ]
     }
   }

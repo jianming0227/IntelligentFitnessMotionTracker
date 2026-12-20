@@ -34,7 +34,7 @@ class LearnStepResult {
 /// user's reps.
 class LearnEngine {
   LearnEngine({required this.exercise, List<LearnStep>? steps})
-    : steps = steps ?? defaultLearnSteps(exercise),
+    : steps = steps ?? learnStepsFor(exercise),
       _reps = RepStateMachine(exercise: exercise);
 
   final Exercise exercise;
@@ -99,6 +99,8 @@ class LearnEngine {
   LearnEvent? feed({
     required bool bodyVisible,
     double? angle,
+    double? wristLift,
+    double? ankleSpread,
     required DateTime now,
   }) {
     if (isFinished) return null;
@@ -119,6 +121,21 @@ class LearnEngine {
         if (angle == null) return null;
         approach = approachTo(angle, bottom: false);
         return _hold(isAtTop(angle), step, now);
+      case LearnStepKind.pose:
+        final ok = step.check!((
+          bodyVisible: bodyVisible,
+          angle: angle,
+          wristLift: wristLift,
+          ankleSpread: ankleSpread,
+        ));
+        if (ok == null) return null;
+        final toward = step.towardBottom;
+        approach = ok
+            ? 1
+            : (toward == null || angle == null)
+            ? 0
+            : approachTo(angle, bottom: toward);
+        return _hold(ok, step, now);
       case LearnStepKind.practiceReps:
         if (angle == null) return null;
         final counted = _reps.feed(angle, now);

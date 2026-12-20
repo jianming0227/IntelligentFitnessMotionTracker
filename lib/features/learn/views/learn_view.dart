@@ -36,7 +36,6 @@ class _LearnViewState extends ConsumerState<LearnView> {
   final SideSelector _side = SideSelector();
   final FlutterTts _tts = FlutterTts();
 
-  bool _bodyVisible = false;
   bool _flash = false;
   bool _leaving = false;
   Timer? _flashTimer;
@@ -52,8 +51,15 @@ class _LearnViewState extends ConsumerState<LearnView> {
     await _tts.setSpeechRate(0.5);
     await Future<void>.delayed(const Duration(milliseconds: 700));
     final step = _engine.current;
-    if (mounted && step != null) _speak(step.instruction);
+    if (mounted && step != null) _speak(_say(step));
   }
+
+  /// Spoken step: number and title first, the voice is the main cue when
+  /// standing back from the phone.
+  String _say(LearnStep step) => [
+    'Step ${_engine.stepIndex + 1}. ${step.title}.',
+    if (step.instruction.isNotEmpty) step.instruction,
+  ].join(' ');
 
   void _speak(String text) {
     _tts.stop();
@@ -89,12 +95,15 @@ class _LearnViewState extends ConsumerState<LearnView> {
           : (picked ?? (side == BodySide.left ? right : left));
     }
 
+    final conf = ex.minLandmarkConfidence;
     final event = _engine.feed(
       bodyVisible: visible,
       angle: angle,
+      wristLift: pose == null ? null : wristLift(pose, conf),
+      ankleSpread: pose == null ? null : ankleSpread(pose, conf),
       now: DateTime.now(),
     );
-    setState(() => _bodyVisible = visible);
+    setState(() {}); // meter and hold progress live on the engine
 
     switch (event) {
       case LearnEvent.stepComplete:
@@ -123,7 +132,7 @@ class _LearnViewState extends ConsumerState<LearnView> {
       if (mounted) setState(() => _flash = false);
     });
     final next = _engine.current;
-    if (next != null) _speak('Nice. ${next.instruction}');
+    if (next != null) _speak('Nice. ${_say(next)}');
   }
 
   Future<void> _finish() async {
@@ -213,18 +222,24 @@ class _LearnViewState extends ConsumerState<LearnView> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: _StepCard(engine: _engine, bodyVisible: _bodyVisible),
+          child: _StepCard(engine: _engine),
         ),
       ],
     );
   }
 }
 
+/// The current step, sized to be read from 2-3 m away with the whole body
+/// in frame: big step number and title, one short instruction line, a thick
+/// hold meter, and the whole card turns green while you are in position.
+/// The current step, readable from 2-3 m away with the whole body in frame:
+/// the step number, the step name on one line (shrinks to fit, never wraps
+/// or overflows) and a thick hold meter. The card turns green while you are
+/// in position. Instructions are spoken, not printed.
 class _StepCard extends StatelessWidget {
-  const _StepCard({required this.engine, required this.bodyVisible});
+  const _StepCard({required this.engine});
 
   final LearnEngine engine;
-  final bool bodyVisible;
 
   @override
   Widget build(BuildContext context) {
@@ -234,84 +249,79 @@ class _StepCard extends StatelessWidget {
     if (step == null) return const SizedBox.shrink();
 
     final isPractice = step.kind == LearnStepKind.practiceReps;
+    final inPosition = engine.inTarget && !isPractice;
     final meterValue = engine.inTarget ? engine.holdProgress : engine.approach;
-    final meterColor = engine.inTarget || isPractice
+    final ink = inPosition ? Colors.black : Colors.white;
+    final meterColor = inPosition
+        ? Colors.black
+        : isPractice
         ? AppColors.success
         : cs.primary;
-    final label = switch (step.kind) {
-      LearnStepKind.getInFrame =>
-        bodyVisible ? 'Hold still…' : 'Waiting for your full body',
-      LearnStepKind.practiceReps =>
-        'Counted by the same tracker as your workout',
-      _ when engine.inTarget => 'Hold it…',
-      _ when engine.approach >= 0.6 => 'Almost there',
-      _ => 'Keep going',
-    };
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.62),
-        borderRadius: BorderRadius.circular(24),
+        color: inPosition
+            ? AppColors.success.withValues(alpha: 0.92)
+            : Colors.black.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(28),
         border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            'STEP ${engine.stepIndex + 1} OF ${engine.steps.length}',
-            style: tt.labelMedium?.copyWith(
-              color: cs.primary,
-              letterSpacing: 1.2,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            step.title,
-            style: tt.headlineSmall?.copyWith(
-              color: Colors.white,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            step.instruction,
-            style: tt.bodyLarge?.copyWith(
-              color: Colors.white.withValues(alpha: 0.8),
-              height: 1.35,
-            ),
-          ),
-          if (isPractice) ...[
-            const SizedBox(height: 10),
-            Text(
-              '${engine.practiceRepsDone} / ${step.reps} reps',
-              style: tt.displaySmall?.copyWith(
-                color: Colors.white,
-                fontWeight: FontWeight.w800,
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: inPosition ? Colors.black : cs.primary,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Text(
+                  '${engine.stepIndex + 1}/${engine.steps.length}',
+                  style: tt.headlineMedium?.copyWith(
+                    color: inPosition ? Colors.white : Colors.black,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
               ),
-            ),
-          ],
+              const SizedBox(width: 12),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    isPractice
+                        ? '${engine.practiceRepsDone} / ${step.reps} reps'
+                        : step.title,
+                    maxLines: 1,
+                    style: tt.displaySmall?.copyWith(
+                      color: ink,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 14),
           ClipRRect(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(10),
             child: TweenAnimationBuilder<double>(
               tween: Tween(end: meterValue),
               duration: const Duration(milliseconds: 120),
               builder: (_, v, _) => LinearProgressIndicator(
                 value: v,
-                minHeight: 10,
+                minHeight: 18,
                 color: meterColor,
-                backgroundColor: Colors.white.withValues(alpha: 0.12),
+                backgroundColor: ink.withValues(alpha: 0.15),
               ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            label,
-            style: tt.bodyMedium?.copyWith(
-              color: Colors.white.withValues(alpha: 0.65),
             ),
           ),
         ],
