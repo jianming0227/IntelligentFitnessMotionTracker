@@ -99,6 +99,42 @@ def lunge_pose(d):
         orient_forearm(P["lowerarm_" + s], s, fd, Vector((-sx, 0, 0)))
     fp.grip(0.2, "X", 1)
 
+def _back_foot(ball, heel_up):
+    """Right foot pivoting on its planted ball; heel_up in radians from the floor."""
+    P = fp.rig().pose.bones
+    flen = (_stand["ball_pt"] - _stand["ankle_pt"]).length
+    ank_b = ball + Vector((0, math.cos(heel_up), math.sin(heel_up))) * flen
+    for _ in range(3):
+        leg_to("r", P["thigh_r"].head.copy(), ank_b, (-0.05, -1, 0))
+        aim(P["foot_r"], ball - P["foot_r"].head)
+        err = ball - P["ball_r"].head
+        if err.length < 0.002: break
+        ank_b = ank_b + err
+    aim(P["ball_r"], (0, -1, -0.05))
+
+def lunge_step_pose(s):
+    """s: 0 standing tall, feet together -> 1 the split stance of lunge_pose(0).
+    Forward lunge: the back (right) foot stays on its spot, the left foot steps forward
+    with a small lift, the hips travel forward and settle. lunge_step_pose(1) == lunge_pose(0)."""
+    lunge_pose(0.0)                                   # torso, arms, grip: same as the top of the lunge
+    P = fp.rig().pose.bones
+    pel = _rest("pelvis")
+    ank_z, ball_z, ax = _stand["ankle"], _stand["ball"], _stand["ankle_x"]
+    dy = BACK_BALL_Y - _stand["ball_pt"].y            # standing spot: right ball already where it plants
+    stand_head = pel.head_local + Vector((0, dy, 0))
+    split_head = Vector((0, 0.13, HIP_TOP)) + (pel.head_local - Vector((0, 0, 0.894)))
+    place(P["pelvis"], stand_head.lerp(split_head, s), pel.matrix_local.to_3x3())
+    # front (left) foot: from beside the right foot to FRONT_Y, lifted mid-step, kept flat
+    y0 = _stand["ankle_pt"].y + dy
+    ank_f = Vector((ax, lerp(y0, FRONT_Y, s), ank_z + 0.07 * math.sin(math.pi * s)))
+    fl = _rest("foot_l")
+    leg_to("l", P["thigh_l"].head.copy(), ank_f, (0.05, -1, 0))
+    place(P["foot_l"], P["foot_l"].head.copy(), fl.matrix_local.to_3x3())
+    # back (right) foot: flat on the floor, heel rises as the weight moves forward
+    a, b = _stand["ankle_pt"], _stand["ball_pt"]
+    h0 = math.atan2(a.z - b.z, a.y - b.y)
+    _back_foot(Vector((-ax, BACK_BALL_Y, ball_z)), lerp(h0, D(38), s))
+
 # ---------------------------------------------------------------- arms
 def _clavicle(lift):
     """Small shrug-free clavicle elevation so overhead arms don't pinch the shoulder."""
@@ -119,6 +155,23 @@ def press_pose(p):
         aim(P["upperarm_" + s], u)
         fd = Vector((sx * math.sin(beta), -0.04, math.cos(beta)))
         orient_forearm(P["lowerarm_" + s], s, fd, Vector((0, -1, 0)))     # palms forward
+    fp.grip(1.0, "X", 1)
+
+def press_setup_pose(t):
+    """t: 0 dumbbells hanging by the sides (palms in) -> 1 the rack of press_pose(0)
+    (dumbbells at shoulder height, elbows ~90, palms forward). The upper arm lifts out to the
+    side while the forearm swings up to vertical. press_setup_pose(1) == press_pose(0)."""
+    reset(); P = fp.rig().pose.bones
+    _clavicle(0.0)
+    alpha = D(lerp(18, 82, t))                         # upper arm from straight down, out to the side
+    lead = 1 - (1 - t) ** 2                            # elbows bend early: dumbbells come up by the shoulders
+    phi = D(lerp(26, 180, lead))                       # forearm from straight down, swinging out and up
+    for s, sx in (("l", 1), ("r", -1)):
+        u = Vector((sx * math.sin(alpha), -0.18 * math.sin(alpha), -math.cos(alpha)))
+        aim(P["upperarm_" + s], u)
+        fd = Vector((sx * math.sin(phi), lerp(-0.10, -0.04, t), -math.cos(phi)))
+        palm = Vector((-sx, 0, 0)).lerp(Vector((0, -1, 0)), t).normalized()
+        orient_forearm(P["lowerarm_" + s], s, fd, palm)
     fp.grip(1.0, "X", 1)
 
 def raise_pose(r):

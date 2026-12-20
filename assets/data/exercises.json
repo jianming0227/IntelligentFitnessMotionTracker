@@ -107,17 +107,17 @@
       "model": "assets/models/lunge.glb",
       "poster": "assets/tutorials/lunge_poster.png",
       "animation": "Lunge",
-      "loopSeconds": 5.6,
-      "heroOrbit": "-65deg 78deg 5.6m",
-      "heroTarget": "0m 0.6m 0m",
+      "loopSeconds": 7.57,
+      "heroOrbit": "-65deg 78deg 6m",
+      "heroTarget": "0m 0.85m -0.25m",
       "heroFieldOfView": "30deg",
       "fullOrbit": "-65deg 78deg auto",
       "fullTarget": "auto auto auto",
       "cues": [
         {"at": 0.2, "text": "Target muscles: quads and glutes"},
-        {"at": 1.4, "text": "Lower straight down, chest tall"},
-        {"at": 2.6, "text": "Front knee stays over the ankle"},
-        {"at": 3.8, "text": "Push up through the front heel"}
+        {"at": 1.4, "text": "Step forward, then lower straight down"},
+        {"at": 3.4, "text": "Front knee stays over the ankle"},
+        {"at": 4.8, "text": "Push up, then step back to stand"}
       ]
     }
   },
@@ -148,7 +148,7 @@
       "model": "assets/models/shoulder_press.glb",
       "poster": "assets/tutorials/shoulder_press_poster.png",
       "animation": "ShoulderPress",
-      "loopSeconds": 5.2,
+      "loopSeconds": 7.17,
       "heroOrbit": "-30deg 80deg 3.6m",
       "heroTarget": "0m 1.2m 0m",
       "heroFieldOfView": "30deg",
@@ -156,9 +156,9 @@
       "fullTarget": "auto auto auto",
       "cues": [
         {"at": 0.2, "text": "Target muscle: shoulders"},
-        {"at": 1.4, "text": "Press straight up, core tight"},
-        {"at": 2.8, "text": "Lock out without shrugging"},
-        {"at": 3.3, "text": "Lower back to shoulder height"}
+        {"at": 1.4, "text": "Lift the dumbbells to your shoulders"},
+        {"at": 2.4, "text": "Press straight up, core tight"},
+        {"at": 4.2, "text": "Lower to shoulders, then arms down"}
       ]
     }
   },
