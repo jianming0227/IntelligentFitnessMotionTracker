@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../learn/widgets/learn_move_entry.dart';
 import '../data/exercise_images.dart';
 import '../data/exercise_tutorials.dart';
 import '../models/exercise.dart';
@@ -233,89 +234,17 @@ class _InfoPanel extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(
-                  child: _StatPill(
-                    icon: Icons.access_time_rounded,
-                    label: 'Time',
-                    value: '20 min',
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _StatPill(
-                    icon: Icons.local_fire_department_rounded,
-                    label: 'Burn',
-                    value: '${(exercise.targetAngleMax * 2.5).round()} kcal',
-                  ),
-                ),
-              ],
+            SizedBox(
+              width: double.infinity,
+              child: LearnMoveEntry(exercise: exercise),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 12),
             ElevatedButton(
               onPressed: () => context.push('/train/camera', extra: exercise),
               child: const Text("LET'S WORKOUT"),
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _StatPill extends StatelessWidget {
-  const _StatPill({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 32,
-            height: 32,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: cs.primary.withValues(alpha: 0.18),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, size: 18, color: cs.primary),
-          ),
-          const SizedBox(width: 10),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label,
-                style: tt.bodyMedium?.copyWith(
-                  fontSize: 11,
-                  letterSpacing: 0.4,
-                ),
-              ),
-              Text(
-                value,
-                style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-              ),
-            ],
-          ),
-        ],
       ),
     );
   }

@@ -60,6 +60,35 @@ void main() {
     }
   });
 
+  test('parseSegments keeps valid phases, sorted by start', () {
+    final segs = parseSegments([
+      {'name': 'Up', 'start': 2.0, 'end': 3.0},
+      {'name': 'Rest', 'start': 0, 'end': 1.4},
+      {'name': 'Empty', 'start': 1.0, 'end': 1.0},
+      {'name': 7, 'start': 0, 'end': 1},
+      'junk',
+    ]);
+    expect(segs.map((s) => s.name), ['Rest', 'Up']);
+    expect(parseSegments(null), isEmpty);
+  });
+
+  test('catalog segments: rest first, back to back, cover the whole loop', () {
+    for (final e in with3d) {
+      final t = e.tutorial!;
+      final segs = t.segments;
+      expect(segs.length, inInclusiveRange(4, 6), reason: e.id);
+      expect(segs.first.start, 0, reason: e.id);
+      for (var i = 1; i < segs.length; i++) {
+        expect(segs[i].start, closeTo(segs[i - 1].end, 0.001), reason: e.id);
+      }
+      // Ends on the clip's last frame (loopSeconds is rounded up to 0.05).
+      expect(segs.last.end, closeTo(t.loopSeconds, 0.05), reason: e.id);
+      for (final s in segs) {
+        expect(s.name.length, lessThanOrEqualTo(30), reason: s.name);
+      }
+    }
+  });
+
   test('bundled media paths exist on disk', () {
     for (final e in Exercise.all) {
       for (final path in [e.imageUrl, e.tutorial?.model, e.tutorial?.poster]) {

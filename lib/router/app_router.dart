@@ -16,6 +16,10 @@ import '../features/auth/views/login_view.dart';
 import '../features/auth/views/register_view.dart';
 import '../features/community/views/community_view.dart';
 import '../features/home/views/home_view.dart';
+import '../features/learn/models/learn_result.dart';
+import '../features/learn/views/learn_done_view.dart';
+import '../features/learn/views/learn_intro_view.dart';
+import '../features/learn/views/learn_view.dart';
 import '../features/plan/views/plan_screen.dart';
 import '../features/profile/views/biometric_survey_view.dart';
 import '../features/profile/views/profile_view.dart';
@@ -98,6 +102,23 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/train/tutorial',
         builder: (context, state) =>
             TutorialFullscreenView(exercise: state.extra as Exercise),
+      ),
+      // Optional guided tutorial: hit each target posture to move on.
+      GoRoute(
+        path: '/train/learn',
+        builder: (context, state) =>
+            LearnView(exercise: state.extra as Exercise),
+      ),
+      // Watch the move step by step before the camera lesson.
+      GoRoute(
+        path: '/train/learn/intro',
+        builder: (context, state) =>
+            LearnIntroView(exercise: state.extra as Exercise),
+      ),
+      GoRoute(
+        path: '/train/learn/done',
+        builder: (context, state) =>
+            LearnDoneView(result: state.extra as LearnResult),
       ),
       GoRoute(
         path: '/train/camera',
