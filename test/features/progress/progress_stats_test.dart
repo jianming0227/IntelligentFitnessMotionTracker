@@ -22,25 +22,37 @@ void main() {
   DateTime daysAgo(int d) => DateTime(2026, 11, 9 - d, 8);
 
   group('weekStats', () {
-    test('counts the last 7 days only', () {
+    // Sun Nov 15 2026; the calendar week started Mon Nov 9.
+    final sunday = DateTime(2026, 11, 15, 20);
+    DateTime on(int day) => DateTime(2026, 11, day, 8);
+
+    test('counts Monday to now only', () {
       final w = weekStats([
-        _s('Squat', daysAgo(0), [(10, 0.8), (8, 0.6)]),
-        _s('Squat', daysAgo(6), [(10, 1.0)]),
-        _s('Squat', daysAgo(7), [(50, 0.0)]),
+        _s('Squat', on(15), [(10, 0.8), (8, 0.6)]),
+        _s('Squat', on(9), [(10, 1.0)]),
+        _s('Squat', on(8), [(50, 0.0)]),
         _s('Squat', null, [(50, 0.0)]),
-      ], now, 70);
+      ], sunday, 70);
       expect(w.sessions, 2);
       expect(w.reps, 28);
       expect(w.avgFormPct, 80);
       expect(w.kcal, isNull, reason: 'no durations recorded');
     });
 
+    test('on Monday, last Sunday is already last week', () {
+      final w = weekStats([
+        _s('Squat', on(9), [(10, 1.0)]),
+        _s('Squat', on(8), [(10, 1.0)]),
+      ], DateTime(2026, 11, 9, 7), 70);
+      expect(w.sessions, 1);
+    });
+
     test('kcal sums sessions that have durations', () {
       // 3.5 MET × 60 kg × (1/60) h = 3.5 kcal per minute-long session
       final w = weekStats([
-        _s('Squat', daysAgo(1), [(10, 0.8)], durationMs: 60000),
-        _s('Squat', daysAgo(2), [(10, 0.8)], durationMs: 60000),
-      ], now, 60);
+        _s('Squat', on(10), [(10, 0.8)], durationMs: 60000),
+        _s('Squat', on(11), [(10, 0.8)], durationMs: 60000),
+      ], sunday, 60);
       expect(w.kcal, closeTo(7.0, 1e-9));
       expect(w.activeTime, const Duration(minutes: 2));
     });
@@ -49,6 +61,68 @@ void main() {
       final w = weekStats(const [], now, 70);
       expect(w.sessions, 0);
       expect(w.avgFormPct, isNull);
+    });
+  });
+
+  group('weekPlanProgress', () {
+    // Mon Nov 9 2026, evening.
+    final monday = DateTime(2026, 11, 9, 20);
+    Map<String, dynamic> card(
+      String iso, {
+      String exercise = 'Squat',
+      String? actionId = 'start_squat',
+      bool custom = false,
+      bool done = false,
+      bool skipped = false,
+    }) => {
+      'isoDate': iso,
+      'exercise': exercise,
+      'actionId': ?actionId,
+      if (custom) 'custom': true,
+      if (done) 'done': true,
+      if (skipped) 'skipped': true,
+    };
+    // Mon 2 + Tue 3 + Sat 2 = 7 workouts, plus a rest day and next week.
+    final plan = {
+      'sessions': [
+        card('2026-11-09'),
+        card('2026-11-09', exercise: 'Bicep Curl', actionId: 'start_bicep_curl'),
+        card('2026-11-10'),
+        card('2026-11-10'),
+        card('2026-11-10'),
+        card('2026-11-12', exercise: 'Active Recovery', actionId: null),
+        card('2026-11-14'),
+        card('2026-11-14'),
+        card('2026-11-16'),
+      ],
+    };
+
+    test("Monday's 2 workouts done shows 2 / 7", () {
+      final p = weekPlanProgress(plan, [
+        _s('Squat', DateTime(2026, 11, 9, 8), [(10, 0.8)]),
+        _s('Bicep Curl', DateTime(2026, 11, 9, 9), [(10, 0.8)]),
+        _s('Squat', DateTime(2026, 11, 8, 9), [(10, 0.8)]),
+      ], monday);
+      expect(p, (done: 2, planned: 7));
+    });
+
+    test('ticked custom cards count as done, skipped cards are not planned',
+        () {
+      final p = weekPlanProgress({
+        'sessions': [
+          card('2026-11-09', actionId: null, custom: true, done: true),
+          card('2026-11-11', skipped: true),
+          card('2026-11-15'),
+        ],
+      }, const [], monday);
+      expect(p, (done: 1, planned: 2));
+    });
+
+    test('no plan: planned is 0, sessions still count', () {
+      final p = weekPlanProgress(null, [
+        _s('Squat', DateTime(2026, 11, 9, 8), [(10, 0.8)]),
+      ], monday);
+      expect(p, (done: 1, planned: 0));
     });
   });
 

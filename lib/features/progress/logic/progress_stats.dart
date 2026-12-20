@@ -1,7 +1,9 @@
 import '../models/session_record.dart';
+import 'mascot_mood.dart';
 import 'streak.dart';
 
-/// Totals for the last 7 days (today included) on the Progress KPI row.
+/// Totals for this calendar week (Monday 00:00 to now) on the Home card and
+/// the Progress KPI row.
 class WeekStats {
   const WeekStats({
     required this.sessions,
@@ -29,7 +31,7 @@ WeekStats weekStats(
   DateTime now,
   double weightKg,
 ) {
-  final week = _since(records, now, 7);
+  final week = _since(records, now, now.weekday);
   final sets = [for (final r in week) ...r.sets];
   final kcals = [for (final r in week) ?r.calories(weightKg)];
   return WeekStats(
@@ -41,6 +43,39 @@ WeekStats weekStats(
               .round(),
     kcal: kcals.isEmpty ? null : kcals.reduce((a, b) => a + b),
     activeTime: week.fold(Duration.zero, (sum, r) => sum + r.activeDuration),
+  );
+}
+
+/// Workouts done vs planned this calendar week (Monday to Sunday), for the
+/// Home ring.
+typedef WeekPlanProgress = ({int done, int planned});
+
+/// [planned] = plan cards dated this Monday to Sunday that are not rest days.
+/// [done] = sessions since Monday, plus the user's own (`custom`) cards ticked
+/// done this week. Tracked cards are ticked by a session, which is already
+/// counted, so only custom cards are added.
+WeekPlanProgress weekPlanProgress(
+  Map<String, dynamic>? plan,
+  List<SessionRecord> records,
+  DateTime now,
+) {
+  final monday = DateTime(now.year, now.month, now.day - (now.weekday - 1));
+  final nextMonday = DateTime(monday.year, monday.month, monday.day + 7);
+  var planned = 0;
+  var customDone = 0;
+  final cards = plan?['sessions'];
+  if (cards is List) {
+    for (final c in cards.whereType<Map>()) {
+      final d = cardDate(c, now);
+      if (d == null || d.isBefore(monday) || !d.isBefore(nextMonday)) continue;
+      if (isRestSession(c)) continue;
+      planned++;
+      if (c['custom'] == true && c['done'] == true) customDone++;
+    }
+  }
+  return (
+    done: _since(records, now, now.weekday).length + customDone,
+    planned: planned,
   );
 }
 
