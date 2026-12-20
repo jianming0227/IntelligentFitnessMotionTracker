@@ -12,16 +12,13 @@ import '../../alarm/providers/wake_alarm_providers.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../../community/providers/community_providers.dart';
 import '../../community/widgets/community_summary_card.dart';
+import '../../plan/controllers/plan_controller.dart';
 import '../../profile/models/user_profile_biometrics.dart';
 import '../../profile/providers/profile_providers.dart';
 import '../../progress/logic/progress_stats.dart';
 import '../../progress/providers/progress_providers.dart';
 import '../../train/data/exercise_images.dart';
 import '../../train/models/exercise.dart';
-
-/// Workouts per week that count as 100% on the This Week ring. The app does
-/// not store a personal goal yet, so this is one shared number.
-const _weeklyGoal = 4;
 
 // FR-3.2 / E4: Home. Greeting, "Select your training" carousel, this week's
 // progress ring and quick actions.
@@ -58,8 +55,17 @@ class HomeView extends ConsumerWidget {
         (ref.watch(profileProvider).value ?? UserProfileBiometrics.defaults)
             .weightKg;
     // Loading or failed history shows an empty week instead of a spinner.
-    final records = ref.watch(sessionHistoryProvider).value ?? const [];
-    final week = weekStats(records, DateTime.now(), weightKg);
+    // Both providers are watched, so a finished workout (history refresh) or
+    // a session added to the plan updates the ring right away.
+    final history = ref.watch(sessionHistoryProvider);
+    final planAsync = ref.watch(planProvider);
+    final records = history.value ?? const [];
+    final now = DateTime.now();
+    final week = weekStats(records, now, weightKg);
+    final weekPlan = weekPlanProgress(planAsync.value, records, now);
+    final loading =
+        (history.isLoading && !history.hasValue) ||
+        (planAsync.isLoading && !planAsync.hasValue);
 
     // The carousel is the only child that bleeds past the 20px content gutter
     // (neighbour cards peek on the right). Everything else stays inside the
@@ -91,6 +97,8 @@ class HomeView extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: gutter),
               child: _WeekProgressCard(
                 week: week,
+                weekPlan: weekPlan,
+                loading: loading,
                 onViewAll: () => context.go('/progress'),
               ),
             ),
@@ -545,9 +553,20 @@ class _SectionTitle extends StatelessWidget {
 // ── This Week Progress ───────────────────────────────────────────────────────
 
 class _WeekProgressCard extends StatelessWidget {
-  const _WeekProgressCard({required this.week, required this.onViewAll});
+  const _WeekProgressCard({
+    required this.week,
+    required this.weekPlan,
+    required this.loading,
+    required this.onViewAll,
+  });
 
   final WeekStats week;
+
+  /// Done vs planned this Monday to Sunday.
+  final WeekPlanProgress weekPlan;
+
+  /// History or plan still loading: values show "–".
+  final bool loading;
   final VoidCallback onViewAll;
 
   static String _duration(Duration d) {
@@ -562,8 +581,19 @@ class _WeekProgressCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final progress = (week.sessions / _weeklyGoal).clamp(0.0, 1.0);
+    final (:done, :planned) = weekPlan;
+    final progress = loading || planned == 0
+        ? 0.0
+        : (done / planned).clamp(0.0, 1.0);
     final kcal = week.kcal;
+    final workouts = switch ((loading, planned)) {
+      (true, _) => '–',
+      (_, 0) => '$done done',
+      _ => '$done / $planned',
+    };
+    // Ring slides from its old value to the new one on every change; off
+    // when the system asks for reduced motion.
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 10, 12, 18),
@@ -580,29 +610,36 @@ class _WeekProgressCard extends StatelessWidget {
               SizedBox(
                 width: 132,
                 height: 132,
-                child: CustomPaint(
-                  painter: _RingPainter(
-                    progress: progress,
-                    track: cs.onSurface.withValues(alpha: 0.12),
-                    arc: cs.primary,
-                  ),
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          '${(progress * 100).round()}%',
-                          style: tt.headlineMedium?.copyWith(
-                            fontWeight: FontWeight.w800,
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: progress),
+                  duration: reduceMotion
+                      ? Duration.zero
+                      : const Duration(milliseconds: 900),
+                  curve: Curves.easeOutCubic,
+                  builder: (_, value, _) => CustomPaint(
+                    painter: _RingPainter(
+                      progress: value,
+                      track: cs.onSurface.withValues(alpha: 0.12),
+                      arc: cs.primary,
+                    ),
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            loading ? '–' : '${(value * 100).round()}%',
+                            style: tt.headlineMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
-                        ),
-                        Text(
-                          'Completed',
-                          style: tt.bodySmall?.copyWith(
-                            color: cs.onSurface.withValues(alpha: 0.6),
+                          Text(
+                            'Completed',
+                            style: tt.bodySmall?.copyWith(
+                              color: cs.onSurface.withValues(alpha: 0.6),
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -615,7 +652,7 @@ class _WeekProgressCard extends StatelessWidget {
                     _StatRow(
                       icon: Icons.fitness_center_rounded,
                       label: 'Workouts',
-                      value: '${week.sessions} / $_weeklyGoal',
+                      value: workouts,
                     ),
                     const SizedBox(height: 12),
                     _StatRow(
